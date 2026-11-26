@@ -25,13 +25,18 @@ export class QuizEngineService {
     quizType: QuizType;
     level: "professional" | "subprofessional";
     topicId?: string;
+    subjectId?: string;
   }): Promise<QuizAttempt> {
-    const { userId, quizType, level, topicId } = options;
+    const { userId, quizType, level, topicId, subjectId } = options;
 
     let selectedQuestions: Question[] = [];
     let timeLimitSeconds: number | null = null;
 
-    if (quizType === "topic_drill" && topicId) {
+    if (subjectId) {
+      const pool = await this.repo.getQuestions({ subjectId, level });
+      selectedQuestions = shuffleArray(pool).slice(0, 10);
+      timeLimitSeconds = selectedQuestions.length * 67;
+    } else if (quizType === "topic_drill" && topicId) {
       const pool = await this.repo.getQuestions({ topicId, level });
       selectedQuestions = shuffleArray(pool).slice(0, 15);
       timeLimitSeconds = 15 * 67; // 15 items * 67s ≈ 1005s (~16.7 mins)

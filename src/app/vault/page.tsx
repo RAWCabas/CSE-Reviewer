@@ -1,6 +1,15 @@
 import { getRepository } from "@/repositories";
 import Link from "next/link";
-import { ShieldAlert, RotateCcw, CheckCircle2, AlertTriangle, ArrowRight } from "lucide-react";
+import {
+  FolderArchive,
+  RotateCcw,
+  CheckCircle2,
+  AlertTriangle,
+  ArrowRight,
+  Sparkles,
+} from "lucide-react";
+
+export const dynamic = "force-dynamic";
 
 export default async function MistakeVaultPage() {
   const repo = getRepository();
@@ -8,7 +17,6 @@ export default async function MistakeVaultPage() {
   const activeMistakes = mistakeEntries.filter((m) => m.status === "active");
   const graduatedMistakes = mistakeEntries.filter((m) => m.status === "graduated");
 
-  // Fetch full question details for active mistakes
   const detailedActiveMistakes = await Promise.all(
     activeMistakes.map(async (m) => {
       const q = await repo.getQuestionById(m.questionId);
@@ -17,99 +25,129 @@ export default async function MistakeVaultPage() {
   );
 
   return (
-    <div className="space-y-6 max-w-3xl mx-auto">
-      {/* Header Banner */}
-      <div className="bg-gradient-to-br from-rose-900 to-slate-900 rounded-2xl p-6 text-white shadow-md space-y-2">
-        <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-300 bg-rose-500/20 px-3 py-1 rounded-full border border-rose-400/30">
-          <ShieldAlert className="w-3.5 h-3.5" /> Automated Error Notebook
+    <div className="space-y-6">
+      {/* Executive Header - Fitme Vault Style */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl bg-card border shadow-2xs">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-semibold">
+            <FolderArchive className="w-3.5 h-3.5" />
+            <span>Automated Error Recovery Pipeline</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            Mistake Vault
+          </h1>
+          <p className="text-sm text-muted-foreground max-w-2xl">
+            Every missed exam item is automatically captured here. Items graduate out of your active vault after{" "}
+            <strong className="text-foreground font-semibold">2 consecutive correct responses</strong>.
+          </p>
         </div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Mistake Vault</h1>
-        <p className="text-xs text-rose-100 max-w-xl">
-          Questions you miss in any quiz automatically enter this vault. To graduate a question out of the vault, you must answer it correctly{" "}
-          <span className="font-bold underline decoration-amber-400">2 consecutive times</span>.
-        </p>
 
-        {/* Quick Summary Pill */}
-        <div className="pt-2 flex items-center gap-4 text-xs font-semibold">
-          <div className="bg-white/10 px-3 py-1.5 rounded-lg border border-white/15">
-            Active in Vault: <span className="font-bold text-rose-300">{activeMistakes.length}</span>
+        {activeMistakes.length > 0 ? (
+          <Link
+            href="/quiz?type=mistake_review"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 transition-colors shadow-xs self-start sm:self-auto shrink-0"
+          >
+            <RotateCcw className="w-4 h-4" />
+            <span>Drill Active Vault ({activeMistakes.length})</span>
+          </Link>
+        ) : (
+          <Link
+            href="/quiz?type=sprint"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 transition-colors shadow-xs self-start sm:self-auto shrink-0"
+          >
+            <span>Start 10-Item Sprint</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        )}
+      </div>
+
+      {/* Vault Status KPI Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="p-4 rounded-xl border bg-card shadow-2xs space-y-1.5">
+          <div className="flex items-center justify-between text-muted-foreground">
+            <span className="text-xs font-medium uppercase tracking-wider">Active in Vault</span>
+            <AlertTriangle className="w-4 h-4 text-amber-500" />
           </div>
-          <div className="bg-white/10 px-3 py-1.5 rounded-lg border border-white/15">
-            Graduated (Fixed): <span className="font-bold text-emerald-300">{graduatedMistakes.length}</span>
+          <div className="text-2xl font-bold text-foreground">{activeMistakes.length}</div>
+          <p className="text-[11px] text-muted-foreground">Awaiting 2x consecutive recovery</p>
+        </div>
+
+        <div className="p-4 rounded-xl border bg-card shadow-2xs space-y-1.5">
+          <div className="flex items-center justify-between text-muted-foreground">
+            <span className="text-xs font-medium uppercase tracking-wider">Graduated Items</span>
+            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
           </div>
+          <div className="text-2xl font-bold text-foreground">{graduatedMistakes.length}</div>
+          <p className="text-[11px] text-muted-foreground">Verified mastery achieved</p>
+        </div>
+
+        <div className="p-4 rounded-xl border bg-card shadow-2xs space-y-1.5">
+          <div className="flex items-center justify-between text-muted-foreground">
+            <span className="text-xs font-medium uppercase tracking-wider">Graduation Rule</span>
+            <Sparkles className="w-4 h-4 text-primary" />
+          </div>
+          <div className="text-2xl font-bold text-foreground">2 Hits</div>
+          <p className="text-[11px] text-muted-foreground">Consecutive correct threshold</p>
         </div>
       </div>
 
-      {/* Action to drill mistake vault */}
-      {activeMistakes.length > 0 && (
-        <div className="bg-rose-50 border border-rose-200 p-4 rounded-xl flex items-center justify-between gap-4">
-          <div className="text-xs text-rose-900">
-            <span className="font-bold">Ready to repair errors?</span> Take an untimed practice quiz containing your currently active mistake questions.
+      {/* Active Mistake Items List */}
+      {detailedActiveMistakes.length === 0 ? (
+        <div className="p-12 text-center rounded-2xl border bg-card space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 mx-auto flex items-center justify-center">
+            <CheckCircle2 className="w-6 h-6" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="font-bold text-base text-foreground">Zero Active Mistakes in Vault</h3>
+            <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+              You have no pending error items. Take a 10-item Quickie Sprint or 50-item Mini-Mock to test new subtest topics.
+            </p>
           </div>
           <Link
-            href="/quiz?type=mistake_review"
-            className="shrink-0 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl flex items-center gap-1.5 shadow-xs transition-colors"
+            href="/quiz?type=sprint"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors shadow-2xs"
           >
-            <RotateCcw className="w-3.5 h-3.5" /> Drill Vault Items
+            <span>Launch Quickie Sprint</span>
+            <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
-      )}
-
-      {/* List of Active Mistakes */}
-      <div className="space-y-4">
-        <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 text-amber-500" /> Active Error Items ({activeMistakes.length})
-        </h2>
-
-        {detailedActiveMistakes.length === 0 ? (
-          <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center space-y-2">
-            <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
-            <h3 className="font-bold text-slate-800 text-base">Your Mistake Vault is Empty!</h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              Any question you miss during quizzes will be captured here so you can review and graduate it.
-            </p>
-            <Link
-              href="/quiz?type=sprint"
-              className="mt-3 inline-block bg-blue-600 text-white font-bold text-xs px-4 py-2 rounded-lg"
-            >
-              Start a Quickie Sprint
-            </Link>
-          </div>
-        ) : (
-          detailedActiveMistakes.map(({ entry, question }) => {
+      ) : (
+        <div className="space-y-3.5">
+          {detailedActiveMistakes.map(({ entry, question }) => {
             if (!question) return null;
 
             return (
               <div
                 key={entry.id}
-                className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3"
+                className="p-5 rounded-2xl border bg-card shadow-2xs space-y-3.5"
               >
-                <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="uppercase text-[10px] tracking-wider bg-rose-50 text-rose-700 px-2 py-0.5 rounded font-bold">
+                <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+                  <span className="px-2.5 py-1 rounded-lg bg-primary/10 text-primary font-semibold uppercase text-[11px]">
                     {question.subjectId}
                   </span>
                   <div className="flex items-center gap-2">
-                    <span className="text-rose-600">Failed {entry.failureCount}x</span>
-                    <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
-                      Graduation Progress: {entry.consecutiveCorrect}/2
+                    <span className="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-600 font-semibold">
+                      Missed {entry.failureCount}x
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-md border bg-muted text-foreground font-semibold">
+                      Recovery: {entry.consecutiveCorrect} / 2
                     </span>
                   </div>
                 </div>
 
-                <div className="text-sm font-semibold text-slate-900 leading-relaxed whitespace-pre-line">
+                <div className="text-sm font-medium text-foreground leading-relaxed whitespace-pre-line">
                   {question.text}
                 </div>
 
-                {/* Explanation */}
-                <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl text-xs space-y-1">
-                  <div className="font-bold text-slate-800">Correct Answer Reference:</div>
-                  <p className="text-slate-600 leading-relaxed">{question.explanation}</p>
+                <div className="p-3.5 rounded-xl bg-muted/50 border text-xs space-y-1">
+                  <div className="font-semibold text-foreground">Verified Solution & Rule</div>
+                  <p className="text-muted-foreground leading-relaxed">{question.explanation}</p>
                 </div>
               </div>
             );
-          })
-        )}
-      </div>
+          })}
+        </div>
+      )}
     </div>
   );
 }
