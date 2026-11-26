@@ -18,7 +18,6 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
 
-  // New Question Form State
   const [subjectId, setSubjectId] = useState("gen_info");
   const [text, setText] = useState("");
   const [optA, setOptA] = useState("");
@@ -71,7 +70,7 @@ export default function AdminPage() {
         setExplanation("");
         setTrapExplanation("");
         setShowAddForm(false);
-        setToast("Question added & merged into active Civil Service Question Bank!");
+        setToast("Item verified and merged into the active Civil Service Question Bank!");
         setTimeout(() => setToast(null), 4000);
       }
     } finally {
@@ -81,61 +80,55 @@ export default function AdminPage() {
 
   return (
     <div className="space-y-6">
-      {/* Executive Header - Fitme Admin / Vault Pattern */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-2xl bg-card border shadow-2xs">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-semibold">
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Content Ingestion & Bank Management</span>
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#dfdcd2] pb-5">
+        <div>
+          <div className="text-[11px] font-bold uppercase tracking-widest text-[#0d5c46] mb-1">
+            Yearly Reviewer Ingestion • Perpetual Statutory Bank
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-            Admin Reviewer Console
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#141e1b]">
+            Resource Curator & Admin Console
           </h1>
-          <p className="text-sm text-muted-foreground max-w-2xl">
-            Manage permanent evergreen laws (R.A. 6713 & 1987 Constitution) and append yearly Civil Service reviewer items without overwriting existing progress.
-          </p>
         </div>
 
         <button
           onClick={() => setShowAddForm(!showAddForm)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 transition-colors shadow-xs self-start sm:self-auto shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0d5c46] hover:bg-[#094736] text-white font-bold text-xs transition-colors shadow-xs self-start sm:self-auto cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          <span>{showAddForm ? "Close Form" : "Add Reviewer Item"}</span>
+          <span>{showAddForm ? "Close Editor" : "Add Reviewer Question"}</span>
         </button>
       </div>
 
       {toast && (
-        <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-900 text-xs font-semibold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div className="p-4 rounded-2xl border border-emerald-600/30 bg-emerald-500/10 text-emerald-950 text-xs font-bold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-[#0d5c46] shrink-0" />
           <span>{toast}</span>
         </div>
       )}
 
-      {/* Interactive Add Question Modal / Card */}
+      {/* Manual Question Builder Form */}
       {showAddForm && (
         <form
           onSubmit={handleAddQuestion}
-          className="p-6 rounded-2xl border bg-card shadow-sm space-y-4"
+          className="rounded-3xl border border-[#dedad0] bg-white p-6 sm:p-8 shadow-sm space-y-4"
         >
-          <div className="flex items-center justify-between border-b pb-3">
-            <div>
-              <h2 className="text-base font-bold text-foreground">
-                Add Verified Question to Active Pool
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                New questions immediately connect with existing sprints and 50-item mini-mocks.
-              </p>
-            </div>
+          <div className="border-b border-[#ece9e0] pb-3">
+            <h2 className="text-base font-extrabold text-[#141e1b]">
+              Append Verified Question to Active Pool
+            </h2>
+            <p className="text-xs text-[#5c6863]">
+              Newly added items connect directly with your existing Evergreen Bank in 10-item sprints and 50-item mocks.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">Subtest Category</label>
+              <label className="text-xs font-bold text-[#141e1b]">Subtest Domain</label>
               <select
                 value={subjectId}
                 onChange={(e) => setSubjectId(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border bg-background text-xs font-medium"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#d5d1c5] bg-[#faf9f5] text-xs font-semibold"
               >
                 <option value="gen_info">General Information (Constitution / RA 6713)</option>
                 <option value="verbal">Verbal Ability (Vocab / Grammar / Reading)</option>
@@ -146,11 +139,11 @@ export default function AdminPage() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">Correct Option Key</label>
+              <label className="text-xs font-bold text-[#141e1b]">Verified Answer Key</label>
               <select
                 value={correctIndex}
                 onChange={(e) => setCorrectIndex(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg border bg-background text-xs font-medium"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[#d5d1c5] bg-[#faf9f5] text-xs font-semibold"
               >
                 <option value={0}>Option A is Correct</option>
                 <option value={1}>Option B is Correct</option>
@@ -161,14 +154,14 @@ export default function AdminPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-foreground">Question Stem</label>
+            <label className="text-xs font-bold text-[#141e1b]">Question Stem</label>
             <textarea
               rows={3}
               required
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Enter the civil service exam question text..."
-              className="w-full p-3 rounded-lg border bg-background text-xs"
+              placeholder="Paste or type the Civil Service Exam question stem..."
+              className="w-full p-3.5 rounded-xl border border-[#d5d1c5] bg-[#faf9f5] text-xs"
             />
           </div>
 
@@ -178,32 +171,32 @@ export default function AdminPage() {
               required
               value={optA}
               onChange={(e) => setOptA(e.target.value)}
-              placeholder="Option A"
-              className="px-3 py-2 rounded-lg border bg-background text-xs"
+              placeholder="Choice A"
+              className="px-3.5 py-2.5 rounded-xl border border-[#d5d1c5] bg-[#faf9f5] text-xs"
             />
             <input
               type="text"
               required
               value={optB}
               onChange={(e) => setOptB(e.target.value)}
-              placeholder="Option B"
-              className="px-3 py-2 rounded-lg border bg-background text-xs"
+              placeholder="Choice B"
+              className="px-3.5 py-2.5 rounded-xl border border-[#d5d1c5] bg-[#faf9f5] text-xs"
             />
             <input
               type="text"
               required
               value={optC}
               onChange={(e) => setOptC(e.target.value)}
-              placeholder="Option C"
-              className="px-3 py-2 rounded-lg border bg-background text-xs"
+              placeholder="Choice C"
+              className="px-3.5 py-2.5 rounded-xl border border-[#d5d1c5] bg-[#faf9f5] text-xs"
             />
             <input
               type="text"
               required
               value={optD}
               onChange={(e) => setOptD(e.target.value)}
-              placeholder="Option D"
-              className="px-3 py-2 rounded-lg border bg-background text-xs"
+              placeholder="Choice D"
+              className="px-3.5 py-2.5 rounded-xl border border-[#d5d1c5] bg-[#faf9f5] text-xs"
             />
           </div>
 
@@ -213,14 +206,14 @@ export default function AdminPage() {
               value={explanation}
               onChange={(e) => setExplanation(e.target.value)}
               placeholder="Official Rule / Solution Explanation..."
-              className="p-3 rounded-lg border bg-background text-xs"
+              className="p-3.5 rounded-xl border border-[#d5d1c5] bg-[#faf9f5] text-xs"
             />
             <textarea
               rows={2}
               value={trapExplanation}
               onChange={(e) => setTrapExplanation(e.target.value)}
-              placeholder="Distractor Trap Note (Optional)..."
-              className="p-3 rounded-lg border bg-background text-xs"
+              placeholder="Distractor Trap Warning (Optional)..."
+              className="p-3.5 rounded-xl border border-[#d5d1c5] bg-[#faf9f5] text-xs"
             />
           </div>
 
@@ -228,101 +221,106 @@ export default function AdminPage() {
             <button
               type="button"
               onClick={() => setShowAddForm(false)}
-              className="px-4 py-2 rounded-lg border text-xs font-semibold hover:bg-muted cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-[#d5d1c5] text-xs font-bold hover:bg-[#f4f3ee] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-[#0d5c46] text-white text-xs font-bold hover:bg-[#094736] cursor-pointer"
             >
-              {saving ? "Saving..." : "Save & Publish to Question Bank"}
+              {saving ? "Publishing..." : "Publish to Question Bank"}
             </button>
           </div>
         </form>
       )}
 
-      {/* Metrics Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="p-4 rounded-xl border bg-card shadow-2xs space-y-1.5">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-medium uppercase tracking-wider">Approved Questions</span>
-            <Database className="w-4 h-4 text-primary" />
+      {/* Bank Metrics Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="rounded-2xl border border-[#dedad0] bg-white p-5 space-y-1">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#0d5c46]">
+              Verified Question Pool
+            </span>
+            <Database className="w-4 h-4 text-[#0d5c46]" />
           </div>
-          <div className="text-2xl font-bold text-foreground">
+          <div className="text-2xl font-black text-[#141e1b]">
             {loading ? "—" : questions.length}
           </div>
-          <p className="text-[11px] text-muted-foreground">Live in randomizer rotation</p>
+          <p className="text-[11px] text-[#5c6863]">Active in randomizer rotation</p>
         </div>
 
-        <div className="p-4 rounded-xl border bg-card shadow-2xs space-y-1.5">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-medium uppercase tracking-wider">Content Sets</span>
-            <FileText className="w-4 h-4 text-emerald-500" />
+        <div className="rounded-2xl border border-[#dedad0] bg-white p-5 space-y-1">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+              Active Content Sets
+            </span>
+            <FileText className="w-4 h-4 text-amber-600" />
           </div>
-          <div className="text-2xl font-bold text-foreground">
+          <div className="text-2xl font-black text-[#141e1b]">
             {loading ? "—" : contentSets.length}
           </div>
-          <p className="text-[11px] text-muted-foreground">Evergreen + Yearly sets merged</p>
+          <p className="text-[11px] text-[#5c6863]">Evergreen + Yearly sets linked</p>
         </div>
 
-        <div className="p-4 rounded-xl border bg-card shadow-2xs space-y-1.5">
-          <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-xs font-medium uppercase tracking-wider">Verification Engine</span>
-            <Sparkles className="w-4 h-4 text-purple-500" />
+        <div className="rounded-2xl border border-[#dedad0] bg-white p-5 space-y-1">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-teal-800">
+              Answer Integrity
+            </span>
+            <Sparkles className="w-4 h-4 text-teal-700" />
           </div>
-          <div className="text-2xl font-bold text-foreground">Double-Pass</div>
-          <p className="text-[11px] text-muted-foreground">Immutable option ID integrity</p>
+          <div className="text-2xl font-black text-[#141e1b]">ID-Locked</div>
+          <p className="text-[11px] text-[#5c6863]">Shuffling never breaks answer key</p>
         </div>
       </div>
 
-      {/* PDF & Review Center Notes Ingestion Dropzone */}
-      <div className="p-6 rounded-2xl border bg-card shadow-2xs space-y-4">
-        <div className="space-y-1">
-          <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-            <UploadCloud className="w-4 h-4 text-primary" />
-            <span>Yearly Reviewer PDF & Handout Ingestion</span>
+      {/* PDF & Review Center Notes Dropzone */}
+      <div className="rounded-3xl border border-[#dedad0] bg-white p-6 sm:p-8 space-y-4">
+        <div>
+          <h2 className="text-base font-extrabold text-[#141e1b]">
+            Yearly CSC Reviewer PDF & Handout Ingestion
           </h2>
-          <p className="text-xs text-muted-foreground">
-            Upload new yearly CSC sample reviewers or review center handouts. Extracted items merge into your active subjects while preserving evergreen statutory banks.
+          <p className="text-xs text-[#5c6863]">
+            Upload yearly Civil Service sample reviewers or review center notes. Extracted items connect directly with your existing Evergreen Statutory Bank.
           </p>
         </div>
 
         <div
           onClick={() => setShowAddForm(true)}
-          className="border-2 border-dashed rounded-xl p-8 text-center hover:border-primary/50 hover:bg-muted/30 transition-all cursor-pointer space-y-2"
+          className="border-2 border-dashed border-[#d5d1c5] hover:border-[#0d5c46] rounded-2xl p-8 text-center bg-[#faf9f5] transition-all cursor-pointer space-y-2"
         >
-          <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary mx-auto flex items-center justify-center">
+          <div className="w-11 h-11 rounded-2xl bg-[#0d5c46]/10 text-[#0d5c46] mx-auto flex items-center justify-center">
             <UploadCloud className="w-5 h-5" />
           </div>
-          <div className="text-sm font-semibold text-foreground">
-            Upload Reviewer PDF / Notes or Click to Add Questions
+          <div className="text-sm font-extrabold text-[#141e1b]">
+            Drop Reviewer PDF / Handout or Click to Add Questions
           </div>
-          <p className="text-xs text-muted-foreground">
-            Supports yearly Civil Service PDF packets, review center notes, and manual item entry
+          <p className="text-xs text-[#5c6863]">
+            Merges new items into Verbal, Numerical, Analytical, Clerical, and General Information pools
           </p>
         </div>
       </div>
 
-      {/* Active Content Sets List */}
-      <div className="p-6 rounded-2xl border bg-card shadow-2xs space-y-4">
-        <h2 className="text-base font-bold text-foreground">Active Content Sets</h2>
-        <div className="space-y-2.5">
+      {/* Content Sets List */}
+      <div className="rounded-3xl border border-[#dedad0] bg-white p-6 space-y-4">
+        <h2 className="text-base font-extrabold text-[#141e1b]">Connected Content Sets</h2>
+        <div className="space-y-3">
           {contentSets.map((set) => (
             <div
               key={set.id}
-              className="p-4 rounded-xl border bg-background flex items-center justify-between gap-4 flex-wrap"
+              className="p-4 rounded-2xl border border-[#e5e2d9] bg-[#faf9f5] flex items-center justify-between gap-4 flex-wrap"
             >
-              <div className="space-y-0.5">
-                <div className="text-sm font-bold text-foreground">{set.name}</div>
-                <div className="text-xs text-muted-foreground">
-                  Exam Year {set.examYear} • Track: {set.level} • Sources:{" "}
+              <div>
+                <div className="text-sm font-extrabold text-[#141e1b]">{set.name}</div>
+                <div className="text-xs text-[#5c6863] mt-0.5">
+                  Year {set.examYear} • Track: {set.level} • Sources:{" "}
                   {set.sourceFileNames.join(", ")}
                 </div>
               </div>
-              <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 text-xs font-semibold">
-                Active & Merged
+              <span className="px-3 py-1 rounded-xl bg-[#0d5c46]/10 text-[#0d5c46] text-xs font-extrabold">
+                Connected & Live
               </span>
             </div>
           ))}
