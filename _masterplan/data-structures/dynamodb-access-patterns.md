@@ -1,48 +1,43 @@
-# DynamoDB Single-Table Design & Access Patterns
+# DynamoDB Multi-Table Design & Access Patterns (Revision Brief 01 — Section 12)
 
-## Table Configuration
-
-- **Table Name:** `cse-main`
-- **Billing Mode:** Pay-per-request (On-Demand, zero idle cost)
-- **Primary Keys:**
-  - Partition Key (`PK`): `string`
-  - Sort Key (`SK`): `string`
-- **Global Secondary Index 1 (GSI1):** Inverted / Status Index
-  - `GSI1PK`: `string`
-  - `GSI1SK`: `string`
+All tables use Amazon DynamoDB with **On-Demand (`PAY_PER_REQUEST`)** billing in `ap-southeast-2`. Table names are configured via environment variables and prefixed with `cse-`.
 
 ---
 
-## Entity Mapping Table
+## 1. Tables & Primary Keys
 
-| Entity | `PK` | `SK` | `GSI1PK` | `GSI1SK` | Key Attributes |
+| Env Var | Default Table Name | Partition Key (`PK`) | Sort Key (`SK`) | GSI Name | GSI Keys (`PK` / `SK`) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **ContentSet** | `CONTENT#<contentSetId>` | `METADATA` | `STATUS#<status>` | `YEAR#<year>` | `name`, `level`, `sourceFiles` |
-| **Subject** | `SUBJECT#<subjectId>` | `METADATA` | `SUBJECTS` | `<order>` | `name`, `description` |
-| **Topic** | `TOPIC#<topicId>` | `METADATA` | `SUBJECT#<subjectId>` | `<order>` | `name`, `subjectId` |
-| **Topic Question Manifest** | `TOPIC#<topicId>` | `MANIFEST#<level>` | - | - | `questionIds: string[]` (for rapid O(1) random sampling) |
-| **Question** | `QUESTION#<questionId>` | `DATA` | `TOPIC#<topicId>` | `STATUS#<status>` | `text`, `options`, `correctOptionId`, `explanation`, `trapExplanation` |
-| **Passage** | `PASSAGE#<passageId>` | `DATA` | `TOPIC#<topicId>` | `METADATA` | `text`, `title`, `sourcePage` |
-| **Lesson** | `LESSON#<lessonId>` | `DATA` | `TOPIC#<topicId>` | `<order>` | `title`, `body`, `cheatSheet` |
-| **User** | `USER#<userId>` | `PROFILE` | `EMAIL#<email>` | `METADATA` | `email`, `passwordHash`, `role`, `displayName`, `preferredLevel` |
-| **User Stat** | `USER#<userId>` | `STAT#<topicId>` | - | - | `totalAnswered`, `totalCorrect`, `accuracyPercentage`, `avgTimeSeconds` |
-| **Quiz Attempt** | `USER#<userId>` | `ATTEMPT#<attemptId>` | `ATTEMPTS` | `<startedAt>` | `quizType`, `questions`, `status`, `score` |
-| **Attempt Answer** | `ATTEMPT#<attemptId>` | `ANSWER#<questionId>` | - | - | `chosenOptionId`, `isCorrect`, `timeSpentSeconds`, `flaggedForReview` |
-| **Mistake Vault Entry** | `USER#<userId>` | `MISTAKE#<questionId>` | `MISTAKES#<userId>` | `<status>#<lastAttemptedAt>` | `failureCount`, `consecutiveCorrect`, `status` |
+| `DDB_TABLE_USERS` | `cse-users` | `userId` (`S`) | — | — | — |
+| `DDB_TABLE_RESOURCES` | `cse-resources` | `resourceId` (`S`) | — | — | — |
+| `DDB_TABLE_CHUNKS` | `cse-chunks` | `resourceId` (`S`) | `chunkIndex` (`N`) | — | — |
+| `DDB_TABLE_QUESTIONS` | `cse-questions` | `questionId` (`S`) | — | `byCategoryStatus` | `categoryStatus` (`${category}#${status}`) / `topic` |
+| `DDB_TABLE_PASSAGES` | `cse-passages` | `passageId` (`S`) | — | — | — |
+| `DDB_TABLE_FLASHCARDS` | `cse-flashcards` | `cardId` (`S`) | — | `byCategoryStatus` | `categoryStatus` (`${category}#${status}`) / `topic` |
+| `DDB_TABLE_FEED_CARDS` | `cse-feed-cards` | `cardId` (`S`) | — | `byCategoryStatus` | `categoryStatus` (`${category}#${status}`) / `topic` |
+| `DDB_TABLE_ATTEMPTS` | `cse-attempts` | `userId` (`S`) | `startedAtAttemptId` (`S`) | — | — |
+| `DDB_TABLE_SEEN` | `cse-seen` | `userId` (`S`) | `questionId` (`S`) | — | — |
+| `DDB_TABLE_VAULT` | `cse-vault` | `userId` (`S`) | `questionId` (`S`) | — | — |
+| `DDB_TABLE_FLASHCARD_PROGRESS` | `cse-flashcard-progress` | `userId` (`S`) | `cardId` (`S`) | `byUserDueAt` | `userId` / `dueAt` |
+| `DDB_TABLE_FEED_PROGRESS` | `cse-feed-progress` | `userId` (`S`) | `cardId` (`S`) | — | — |
+| `DDB_TABLE_GENERATION_JOBS` | `cse-generation-jobs` | `jobId` (`S`) | — | — | — |
 
 ---
 
-## High-Frequency Access Patterns & Cost Optimization
+## 2. Core Access Patterns
 
-| # | Access Pattern | Method | Key Condition | RCU Cost |
-| :--- | :--- | :--- | :--- | :--- |
-| 1 | **Verify User Login** | `Query` on GSI1 | `GSI1PK = EMAIL#<email>` | 1 RCU |
-| 2 | **Assemble Random Quiz (50 items)** | `GetItem` on Manifest + `BatchGetItem` | Reads 4 topic manifests, picks 50 IDs, executes single `BatchGetItem` for full question details | ~2-3 RCU (Zero table scans) |
-| 3 | **Fetch Active Attempt** | `GetItem` | `PK = USER#<userId>, SK = ATTEMPT#<attemptId>` | 1 RCU |
-| 4 | **Grade Quiz & Record Stats** | `TransactWriteItems` | Updates attempt status, increments `STAT#<topicId>`, updates `MISTAKE#<questionId>` | Atomically executed |
-| 5 | **Fetch Mistake Vault** | `Query` on GSI1 | `GSI1PK = MISTAKES#<userId> AND begins_with(GSI1SK, 'active#')` | 1 RCU |
-| 6 | **Dashboard Summary** | `Query` | `PK = USER#<userId> AND begins_with(SK, 'STAT#')` | 1 RCU |
-
-> [!TIP]
-> **Why this design is ultra-efficient:** Instead of running full table scans across thousands of questions, each topic maintains a small `MANIFEST` containing an array of approved question IDs. The quiz randomizer reads this manifest in a single read (1 RCU), picks random IDs using Fisher-Yates, and uses `BatchGetItem` to fetch exactly the 15 or 50 questions needed.
-
+1. **Draw Live Questions for a Category (Unseen First):**
+   - Query `cse-questions` on GSI `byCategoryStatus` where `categoryStatus = "${category}#live"` (optionally filtered by `topic` and `track`).
+   - Query `cse-seen` where `userId = :sub` to partition candidates into unseen vs. seen, preferring unseen items first.
+2. **Fetch Today's Due Flashcards for a Learner:**
+   - Query `cse-flashcard-progress` on GSI `byUserDueAt` where `userId = :sub AND dueAt <= :nowIso`.
+   - Supplement with up to `10` unseen `live` flashcards per category from `cse-flashcards` (`byCategoryStatus = "${category}#live"`).
+3. **Fetch Study Feed Batch for a Learner:**
+   - Query `cse-feed-cards` on GSI `byCategoryStatus` where `categoryStatus = "${category}#live"`.
+   - Filter/order against `cse-feed-progress` (`userId = :sub`) so unseen and `"again"` cards appear first.
+4. **Resume or Timeout Active Exam Attempt:**
+   - Query `cse-attempts` for `userId = :sub` (latest `in_progress` attempt).
+   - Compute remaining time strictly as `endsAt - now`. If `now >= endsAt`, transition status to `timed_out`.
+   - Reject answer submissions arriving after `endsAt + 5000ms`.
+5. **Retire All Items When a Resource File is Removed:**
+   - Update all `cse-questions`, `cse-flashcards`, and `cse-feed-cards` with matching `resourceId` to `status = "retired"` and delete `cse-chunks` for `resourceId`.

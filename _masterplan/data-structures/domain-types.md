@@ -1,186 +1,104 @@
-# Domain Types & Schemas
+# Domain Types & Zod Schemas (Revision Brief 01 — Section 12)
 
-Single source of truth. Every entity in the application is defined via Zod in `src/lib/schemas/`.
+Single source of truth. Every entity, enum, table record, and API error shape is defined once via Zod in [`src/lib/schemas/schema.ts`](../../src/lib/schemas/schema.ts) and inferred with `z.infer`. No type is declared by hand in a page, route, component, or test.
 
-```typescript
-// --- 1. Content Taxonomy & Question Bank ---
+---
 
-export type ExamLevel = "professional" | "subprofessional" | "both";
-export type ContentStatus = "draft" | "approved" | "rejected" | "archived";
-export type VerificationStatus = "verified" | "mismatch_flagged" | "unverified";
-export type Difficulty = "easy" | "medium" | "hard";
+## 1. Confirmed Owner Decisions (`[DECIDE]` & `[VERIFY]` Locked)
 
-export interface Option {
-  id: string; // e.g. "opt_1", "opt_2" (Immutable ID, never letter 'A'/'B')
-  text: string;
-}
+| Item | Confirmed Decision |
+| :--- | :--- |
+| **Sign-up Mode** | Open sign-up (Name, Email, Password, 6-digit email verification code). MFA enabled for the admin account in Cognito. |
+| **Admin Role Source** | Strictly from Cognito group `admin` (`cognito:groups` in verified JWT). Never stored in `cse-users`. Non-admin requests to `/admin/*` and `/api/admin/*` return `404 Not Found`. |
+| **AI Publishing Rule** | Automatic (`auto-live`): items passing the second-pass blind verification check become `live` automatically; items failing the check become `held` (*Needs checking*). |
+| **Learner Reports & Top-up** | Pull item to `held` after `2` learner reports (`REPORT_THRESHOLD = 2`). Auto-top-up background job triggers when unseen `live` questions for a category fall below `30` (`POOL_LOW_WATERMARK = 30`). |
+| **Exam Timer & Grace** | `SECONDS_PER_ITEM = 60` (Quickie: 10 items / 10 mins; Standard: 50 items / 50 mins; Vault Recovery: `count * 60s`). Server grace window: `5` seconds (`ANSWER_GRACE_SECONDS = 5`) after `endsAt`. |
+| **Study Quotas** | Vault Recovery: up to `20` items. Daily Study Feed goal: `15` cards/day. Flashcards: due cards (`dueAt <= now`) + up to `10` new cards per category per day. |
+| **Accepted Upload Formats** | `.pdf`, `.txt`, `.md`, and `.docx`. |
+| **AWS Region & Bedrock Model** | `AWS_REGION = ap-southeast-2`. Default `BEDROCK_MODEL_ID = apac.amazon.nova-lite-v1:0` (with `anthropic.claude-3-5-haiku-20241022-v1:0` supported in the same single AI module). |
+| **Hosting** | AWS Amplify Hosting (same architecture as Fitme). |
+| **Tracks, Categories & Weights** | Professional (`170 questions · 190 minutes · pass at 80%`), Sub-Professional (`165 questions · 160 minutes · pass at 80%`). Categories: `verbal` (35%), `analytical` (25% Prof), `clerical` (25% Sub-Prof), `numerical` (25%), `general_info` (15%). |
+| **Sidebar Footer & Codex** | Remove `"CSC Standard / Evergreen v2026"` box from sidebar footer. Keep Law & Syllabus Codex as-is for now. |
 
-export interface Question {
-  id: string;
-  contentSetId: string;
-  subjectId: string;
-  topicId: string;
-  passageId?: string; // Grouped reading comprehension / clerical passage
-  level: ExamLevel;
-  text: string;
-  options: [Option, Option, Option, Option]; // Exactly 4 options for CSC format
-  correctOptionId: string;
-  explanation: string;
-  trapExplanation?: string; // Explicit breakdown of why distractors are traps
-  difficulty: Difficulty;
-  sourcePage?: number;
-  imageKey?: string;
-  status: ContentStatus;
-  verificationStatus: VerificationStatus;
-  createdAt: string;
-  updatedAt: string;
-}
+---
 
-export interface Passage {
-  id: string;
-  contentSetId: string;
-  subjectId: string;
-  topicId: string;
-  title?: string;
-  text: string;
-  sourcePage?: number;
-  createdAt: string;
-}
+## 2. Enums
 
-export interface Lesson {
-  id: string;
-  contentSetId: string;
-  subjectId: string;
-  topicId: string;
-  title: string;
-  body: string; // Markdown with formulas, rules, and examples
-  cheatSheet?: string; // Quick formula / mnemonic summary card
-  order: number;
-  status: ContentStatus;
-  sourcePage?: number;
-  createdAt: string;
-  updatedAt: string;
-}
+- `category`: `"verbal"` | `"analytical"` | `"numerical"` | `"general_info"` | `"clerical"`
+- `track`: `"professional"` | `"subprofessional"`
+- `questionStatus`: `"live"` | `"held"` | `"retired"`
+- `difficulty`: `"easy"` | `"medium"` | `"hard"`
+- `examMode`: `"quickie"` | `"standard"` | `"vault_recovery"`
+- `attemptStatus`: `"in_progress"` | `"submitted"` | `"timed_out"`
+- `fileStatus`: `"uploaded"` | `"reading"` | `"ready"` | `"failed"`
+- `feedKind`: `"quick_fact"` | `"mini_quiz"` | `"worked_example"` | `"word_of_the_day"` | `"memory_trick"`
+- `feedState`: `"seen"` | `"saved"` | `"again"`
+- `generationKind`: `"question"` | `"flashcard"` | `"feed_card"`
+- `jobStatus`: `"queued"` | `"running"` | `"done"` | `"failed"`
 
-export interface ContentSet {
-  id: string;
-  name: string; // e.g. "CSE 2026 Sample Reviewer"
-  examYear: number;
-  level: ExamLevel;
-  status: "draft" | "active" | "archived";
-  sourceFileNames: string[];
-  createdAt: string;
-  updatedAt: string;
-}
+---
 
-// --- 2. User & Authentication ---
+## 3. Entity Shapes (13 Tables)
 
-export type UserRole = "learner" | "admin";
+### 3.1 `cse-users` (`CseUser`)
+- **PK:** `userId` (Cognito `sub`)
+- **Fields:** `userId`, `displayName`, `track`, `dailyGoal` (default `15`), `streakDays`, `lastActiveDate` (`YYYY-MM-DD`), `createdAt` (ISO UTC).
+- **Security Invariant:** Role is **never** stored here; it comes only from the Cognito `admin` group.
 
-export interface User {
-  id: string;
-  email: string;
-  displayName: string;
-  role: UserRole;
-  preferredLevel: "professional" | "subprofessional";
-  targetExamDate?: string; // ISO date string, e.g. "2027-03-15"
-  createdAt: string;
-  updatedAt: string;
-}
+### 3.2 `cse-resources` (`CseResource`)
+- **PK:** `resourceId`
+- **Fields:** `resourceId`, `title`, `fileName`, `s3Key`, `category` (`Category | null`, where `null` = Let AI decide), `status` (`FileStatus`), `errorMessage?`, `pageCount?`, `uploadedBy`, `createdAt`.
 
-export interface SessionPayload {
-  userId: string;
-  email: string;
-  role: UserRole;
-  preferredLevel: "professional" | "subprofessional";
-  displayName: string;
-  expiresAt: number; // Unix epoch seconds
-}
+### 3.3 `cse-chunks` (`CseChunk`)
+- **PK / SK:** `resourceId` / `chunkIndex` (`number`)
+- **Fields:** `resourceId`, `chunkIndex`, `text`, `category`, `topic`, `tokenCount`.
 
-// --- 3. Examination & Quiz Engine ---
+### 3.4 `cse-questions` (`CseQuestion`)
+- **PK:** `questionId`
+- **Fields:** `questionId`, `category`, `topic`, `track`, `stem`, `passageId?`, `options` (`4 × { id, text }`), `correctOptionId`, `explanation`, `difficulty`, `angle`, `sourceChunkId`, `resourceId`, `textHash`, `status` (`QuestionStatus`), `reportCount`, `createdAt`.
 
-export type QuizType =
-  | "diagnostic" // 20 items initial onboarding baseline
-  | "sprint" // 15 items quick commute drill
-  | "mini_mock" // 50 items (Prof) / 45 items (Sub-Prof) core study exam
-  | "full_mock" // 170 items (Prof) / 165 items (Sub-Prof) full simulation
-  | "weakness_drill" // 20 items targeting user's lowest accuracy topics
-  | "topic_drill" // Focused practice on a selected topic
-  | "mistake_review"; // Retrying active items from the Mistake Vault
+### 3.5 `cse-passages` (`CsePassage`)
+- **PK:** `passageId`
+- **Fields:** `passageId`, `text`, `category`, `topic`, `sourceChunkId`.
 
-export interface ShuffledQuestion {
-  questionId: string;
-  subjectId: string;
-  topicId: string;
-  passageId?: string;
-  text: string;
-  options: Option[]; // Shuffled display order
-}
+### 3.6 `cse-flashcards` (`CseFlashcard`)
+- **PK:** `cardId`
+- **Fields:** `cardId`, `category`, `topic`, `front`, `back`, `sourceChunkId`, `textHash`, `status` (`QuestionStatus`), `createdAt`.
 
-export interface SubtestScore {
-  subjectId: string;
-  subjectName: string;
-  totalItems: number;
-  correctItems: number;
-  percentage: number;
-  passed: boolean; // >= 80.00% benchmark
-}
+### 3.7 `cse-feed-cards` (`CseFeedCard`)
+- **PK:** `cardId`
+- **Fields:** `cardId`, `category`, `topic`, `kind` (`FeedKind`), `title`, `body`, `quiz?` (`{ stem, options[], correctOptionId, explanation }`), `sourceChunkId`, `textHash`, `status` (`QuestionStatus`), `reportCount`, `createdAt`.
 
-export interface ScoreSummary {
-  totalItems: number;
-  correctItems: number;
-  percentage: number;
-  passed: boolean; // Overall >= 80.00% CSC passing rule
-  timeSpentSeconds: number;
-  subtestScores: SubtestScore[];
-}
+### 3.8 `cse-attempts` (`CseAttempt`)
+- **PK / SK:** `userId` / `startedAtAttemptId` (`${startedAt}#${attemptId}`)
+- **Fields:** `userId`, `attemptId`, `startedAtAttemptId`, `mode` (`ExamMode`), `track` (`Track`), `category?`, `questions` (ordered list of `{ questionId, optionOrder: string[] }`), `answers` (map `questionId -> { chosenOptionId: string | null, flagged: boolean }`), `secondsPerItem` (default `60`), `startedAt`, `endsAt`, `submittedAt?`, `status` (`AttemptStatus`), `score?`, `perCategory?`.
 
-export interface QuizAttempt {
-  id: string;
-  userId: string;
-  quizType: QuizType;
-  level: "professional" | "subprofessional";
-  timeLimitSeconds: number | null; // null = untimed
-  status: "in_progress" | "submitted" | "abandoned";
-  startedAt: string;
-  submittedAt?: string;
-  questions: ShuffledQuestion[]; // Frozen sequence and shuffled choices
-  score?: ScoreSummary;
-}
+### 3.9 `cse-seen` (`CseSeen`)
+- **PK / SK:** `userId` / `questionId`
+- **Fields:** `userId`, `questionId`, `lastSeenAt`, `timesSeen`.
 
-export interface AttemptAnswer {
-  attemptId: string;
-  questionId: string;
-  chosenOptionId: string | null;
-  isCorrect: boolean;
-  timeSpentSeconds: number;
-  flaggedForReview: boolean;
-  answeredAt: string;
-}
+### 3.10 `cse-vault` (`CseVaultEntry`)
+- **PK / SK:** `userId` / `questionId`
+- **Fields:** `userId`, `questionId`, `missedAt`, `correctStreak`, `graduated` (`boolean`, `true` after 2 correct in a row in Vault Recovery).
 
-// --- 4. User Progress & Mistake Vault ---
+### 3.11 `cse-flashcard-progress` (`CseFlashcardProgress`)
+- **PK / SK:** `userId` / `cardId`
+- **Fields:** `userId`, `cardId`, `box` (`1..5`), `dueAt` (ISO UTC).
 
-export interface TopicStat {
-  userId: string;
-  topicId: string;
-  subjectId: string;
-  totalAnswered: number;
-  totalCorrect: number;
-  accuracyPercentage: number;
-  avgTimeSeconds: number;
-  lastAttemptedAt: string;
-}
+### 3.12 `cse-feed-progress` (`CseFeedProgress`)
+- **PK / SK:** `userId` / `cardId`
+- **Fields:** `userId`, `cardId`, `state` (`"seen" | "saved" | "again"`), `updatedAt` (ISO UTC).
 
-export interface MistakeEntry {
-  id: string;
-  userId: string;
-  questionId: string;
-  topicId: string;
-  subjectId: string;
-  failureCount: number;
-  consecutiveCorrect: number; // Graduates out of the vault upon reaching 2
-  status: "active" | "graduated";
-  lastAttemptedAt: string;
-}
+### 3.13 `cse-generation-jobs` (`CseGenerationJob`)
+- **PK:** `jobId`
+- **Fields:** `jobId`, `resourceId`, `kind` (`"question" | "flashcard" | "feed_card"`), `requested`, `created`, `held`, `status` (`JobStatus`), `errorMessage?`, `createdAt`.
+
+---
+
+## 4. Wire Error Contract
+
+All API errors return:
+```json
+{ "error": "<one plain sentence>" }
 ```
-
+with the appropriate HTTP status code.
