@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { DifficultySchema, type Difficulty } from "./schema";
+export { DifficultySchema, type Difficulty };
 
 export const ExamLevelSchema = z.enum(["professional", "subprofessional", "both"]);
 export type ExamLevel = z.infer<typeof ExamLevelSchema>;
@@ -8,9 +10,6 @@ export type ContentStatus = z.infer<typeof ContentStatusSchema>;
 
 export const VerificationStatusSchema = z.enum(["verified", "mismatch_flagged", "unverified"]);
 export type VerificationStatus = z.infer<typeof VerificationStatusSchema>;
-
-export const DifficultySchema = z.enum(["easy", "medium", "hard"]);
-export type Difficulty = z.infer<typeof DifficultySchema>;
 
 export const OptionSchema = z.object({
   id: z.string(), // e.g. "opt_1", "opt_2" (immutable id, never letter A/B)
