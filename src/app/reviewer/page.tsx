@@ -1,21 +1,19 @@
-import { getRepository } from "@/repositories";
+import { cseDataService } from "@/services/data-service";
 import { BookOpen, Sparkles, ArrowRight, CheckCircle2, Layers, Scale } from "lucide-react";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
 export default async function ReviewerPage() {
-  const repo = getRepository();
-  const subjects = await repo.getSubjects();
-  const lessons = await repo.getLessons();
+  const { subjects, lessons } = await cseDataService.getReviewerCodexData();
 
   return (
     <div className="space-y-8">
       {/* Top Codex Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#dfdcd2] pb-5">
         <div>
-          <div className="text-[11px] font-bold uppercase tracking-widest text-[#0d5c46] mb-1">
-            Evergreen Statutory & Quantitative Reference
+          <div className="text-xs font-bold text-[#0d5c46] mb-1">
+            Civil Service Study Guide & Reference Notes
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#141e1b]">
             Law & Syllabus Codex
@@ -24,10 +22,10 @@ export default async function ReviewerPage() {
 
         <Link
           href="/flashcards"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0b1d18] hover:bg-[#14332a] text-white font-bold text-xs transition-colors self-start sm:self-auto"
+          className="inline-flex min-h-[44px] items-center gap-2 px-4 py-2 rounded-xl bg-[#0b1d18] hover:bg-[#14332a] text-white font-bold text-xs transition-colors self-start sm:self-auto"
         >
           <Layers className="w-3.5 h-3.5 text-amber-400" />
-          <span>Launch Active Recall Decks</span>
+          <span>Open Flashcards</span>
         </Link>
       </div>
 

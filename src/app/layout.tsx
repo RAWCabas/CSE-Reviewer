@@ -3,9 +3,9 @@ import "./globals.css";
 import { AppNav } from "@/components/app-nav";
 
 export const metadata: Metadata = {
-  title: "Civil Service Eligibility Suite | Adaptive Reviewer & Exam Terminal",
+  title: "Civil Service Exam Reviewer | Study Feed, Flashcards & Practice Exams",
   description:
-    "Prepare for the Philippine Civil Service Examination with timed 10-item sprints, 50-item proportional mocks, Leitner flashcards, and 80% benchmark analytics.",
+    "Prepare for the Philippine Civil Service Examination with plain-language study cards, flashcards, and timed practice exams.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
