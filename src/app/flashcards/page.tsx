@@ -1,338 +1,410 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useEffect, useState, useCallback } from "react";
 import {
-  Sparkles,
-  RotateCw,
   CheckCircle2,
-  Clock,
-  Layers,
-  BookOpen,
-  ChevronLeft,
-  ChevronRight,
+  AlertCircle,
+  ArrowLeft,
+  X,
 } from "lucide-react";
-import { Flashcard } from "@/lib/schemas/content";
+import { Category, CseFlashcard, FlashcardRating } from "@/lib/schemas/schema";
+import type { SubjectFlashcardSummary } from "@/services/flashcard-service";
+
+const TIP_STORAGE_KEY = "cse_flashcards_first_tip_dismissed_v1";
 
 export default function FlashcardsPage() {
-  const [cards, setCards] = useState<Flashcard[]>([]);
+  const [subjects, setSubjects] = useState<SubjectFlashcardSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [showFirstTimeTip, setShowFirstTimeTip] = useState(false);
+
+  // Active study session state
+  const [activeSubject, setActiveSubject] =
+    useState<SubjectFlashcardSummary | null>(null);
+  const [sessionCards, setSessionCards] = useState<CseFlashcard[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
-  const [activeCategory, setActiveCategory] = useState<string>("All");
-  const [boxMap, setBoxMap] = useState<Record<string, number>>({});
+  const [sessionDone, setSessionDone] = useState(false);
+  const [submittingRating, setSubmittingRating] = useState(false);
 
-  useEffect(() => {
-    fetch("/api/flashcards")
-      .then((res) => res.json())
-      .then((data: Flashcard[]) => {
-        setCards(data);
-        const initialBoxes: Record<string, number> = {};
-        data.forEach((c) => {
-          initialBoxes[c.id] = c.box || 1;
-        });
-        setBoxMap(initialBoxes);
+  const loadSubjects = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/flashcards");
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Could not load your flashcards.");
         setLoading(false);
-      })
-      .catch((err) => {
-        console.error("Failed to load flashcards:", err);
-        setLoading(false);
-      });
+        return;
+      }
+      setSubjects(data.subjects || []);
+    } catch {
+      setError("Could not reach the server. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const filteredCards =
-    activeCategory === "All"
-      ? cards
-      : cards.filter((c) => c.category === activeCategory);
+  useEffect(() => {
+    try {
+      const dismissed = localStorage.getItem(TIP_STORAGE_KEY);
+      if (!dismissed) {
+        setShowFirstTimeTip(true);
+      }
+    } catch {}
+    loadSubjects();
+  }, [loadSubjects]);
 
-  const categories = ["All", ...Array.from(new Set(cards.map((c) => c.category)))];
+  // Keyboard support: Space flips the current card (Section 5)
+  useEffect(() => {
+    if (!activeSubject || sessionDone) return;
 
-  const box1Count = Object.values(boxMap).filter((b) => b === 1).length;
-  const box2Count = Object.values(boxMap).filter((b) => b === 2).length;
-  const box3Count = Object.values(boxMap).filter((b) => b === 3).length;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.code === "Space" && document.activeElement?.tagName !== "BUTTON") {
+        e.preventDefault();
+        setIsFlipped((prev) => !prev);
+      }
+    };
 
-  const handleRateCard = (targetBox: number) => {
-    if (!filteredCards.length) return;
-    const currentCard = filteredCards[currentIndex];
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeSubject, sessionDone]);
 
-    setBoxMap((prev) => ({ ...prev, [currentCard.id]: targetBox }));
+  function dismissTip() {
+    setShowFirstTimeTip(false);
+    try {
+      localStorage.setItem(TIP_STORAGE_KEY, "1");
+    } catch {}
+  }
 
-    fetch("/api/flashcards", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        cardId: currentCard.id,
-        box: targetBox,
-      }),
-    }).catch(console.error);
-
+  function startSubjectSession(subj: SubjectFlashcardSummary) {
+    if (subj.dueTodayCount === 0 || subj.cards.length === 0) return;
+    setActiveSubject(subj);
+    setSessionCards(subj.cards);
+    setCurrentIndex(0);
     setIsFlipped(false);
-    setCurrentIndex((prev) => (prev + 1) % filteredCards.length);
-  };
+    setSessionDone(false);
+  }
+
+  async function handleRate(rating: FlashcardRating) {
+    if (!activeSubject || submittingRating) return;
+    const currentCard = sessionCards[currentIndex];
+    if (!currentCard) return;
+
+    setSubmittingRating(true);
+    try {
+      await fetch("/api/flashcards", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cardId: currentCard.cardId,
+          rating,
+        }),
+      });
+    } catch {}
+
+    setSubmittingRating(false);
+    setIsFlipped(false);
+
+    if (currentIndex + 1 < sessionCards.length) {
+      setCurrentIndex((prev) => prev + 1);
+    } else {
+      setSessionDone(true);
+    }
+  }
+
+  async function returnToSubjectList() {
+    setActiveSubject(null);
+    setSessionCards([]);
+    setCurrentIndex(0);
+    setIsFlipped(false);
+    setSessionDone(false);
+    await loadSubjects();
+  }
 
   if (loading) {
     return (
-      <div className="rounded-3xl border border-[#dedad0] bg-white p-12 flex flex-col items-center justify-center min-h-[45vh] text-center space-y-3">
-        <div className="w-10 h-10 border-3 border-[#0d5c46] border-t-transparent rounded-full animate-spin" />
-        <p className="text-xs text-[#5c6863]">Loading Active Recall Index Decks...</p>
+      <div className="rounded-3xl border border-[#dedad0] bg-white p-12 text-center space-y-3">
+        <div className="w-10 h-10 border-3 border-[#0d5c46] border-t-transparent rounded-full animate-spin mx-auto" />
+        <p className="text-sm font-bold text-[#141e1b]">
+          Loading your flashcards...
+        </p>
       </div>
     );
   }
 
-  const currentCard = filteredCards[currentIndex];
-  const currentBox = currentCard ? boxMap[currentCard.id] || 1 : 1;
+  if (error) {
+    return (
+      <div className="rounded-3xl border border-[#dedad0] bg-white p-10 text-center max-w-md mx-auto space-y-4">
+        <AlertCircle className="w-10 h-10 text-rose-700 mx-auto" />
+        <p className="text-sm font-bold text-[#141e1b]">{error}</p>
+        <button
+          type="button"
+          onClick={loadSubjects}
+          className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0d5c46] text-white text-xs font-bold cursor-pointer"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  // ==========================================================================
+  // VIEW 1: FLASHCARDS SUBJECT OVERVIEW SCREEN (Section 5)
+  // ==========================================================================
+  if (!activeSubject) {
+    const totalAvailable = subjects.reduce((s, c) => s + c.dueTodayCount, 0);
+
+    return (
+      <div className="max-w-4xl mx-auto space-y-6">
+        <div className="border-b border-[#dfdcd2] pb-5">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#141e1b]">
+            Flashcards
+          </h1>
+          <p className="text-sm text-[#5c6863] mt-1">
+            Pick a subject below to review today&apos;s cards.
+          </p>
+        </div>
+
+        {/* First-time only 3-step tip (Section 5) */}
+        {showFirstTimeTip && (
+          <div className="rounded-2xl bg-[#0b1d18] text-white p-5 border border-[#1a3b31] flex items-start justify-between gap-4">
+            <div className="space-y-1">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-400">
+                How flashcards work
+              </div>
+              <p className="text-sm font-bold text-white">
+                1. Read the front. 2. Tap the card to see the answer. 3. Tell us if you knew it.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={dismissTip}
+              aria-label="Dismiss tip"
+              className="min-h-[36px] px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white inline-flex items-center gap-1 cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Got it</span>
+            </button>
+          </div>
+        )}
+
+        {totalAvailable === 0 && (
+          <div className="rounded-2xl bg-white p-6 border border-[#dedad0] text-center space-y-1">
+            <p className="text-sm font-bold text-[#141e1b]">
+              You have reviewed all of your flashcards for today.
+            </p>
+            <p className="text-xs text-[#5c6863]">
+              Come back tomorrow when your next cards are due.
+            </p>
+          </div>
+        )}
+
+        {/* One Card Per Subject */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {subjects.map((subj) => {
+            const hasDue = subj.dueTodayCount > 0;
+            return (
+              <div
+                key={subj.category}
+                className="rounded-3xl bg-white p-6 border border-[#dedad0] shadow-2xs flex flex-col justify-between space-y-5"
+              >
+                <div className="space-y-1">
+                  <h2 className="text-lg font-extrabold text-[#141e1b]">
+                    {subj.title}
+                  </h2>
+                  <p className="text-xs font-semibold text-[#5c6863]">
+                    {subj.dueTodayCount}{" "}
+                    {subj.dueTodayCount === 1
+                      ? "card to review today"
+                      : "cards to review today"}
+                  </p>
+                </div>
+
+                {hasDue ? (
+                  <button
+                    type="button"
+                    onClick={() => startSubjectSession(subj)}
+                    className="w-full min-h-[46px] py-2.5 px-5 rounded-xl bg-[#0d5c46] hover:bg-[#094736] text-white font-extrabold text-sm transition-colors cursor-pointer shadow-2xs"
+                  >
+                    Start
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    className="w-full min-h-[46px] py-2.5 px-5 rounded-xl bg-[#ebe9e1] text-[#7c8580] font-bold text-xs cursor-not-allowed"
+                  >
+                    Come back tomorrow
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // ==========================================================================
+  // VIEW 2: END OF SUBJECT SESSION (Section 5)
+  // ==========================================================================
+  if (sessionDone) {
+    return (
+      <div className="max-w-lg mx-auto py-8">
+        <div className="rounded-3xl bg-white p-8 border border-[#dedad0] text-center space-y-5 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-[#0d5c46]/10 text-[#0d5c46] mx-auto flex items-center justify-center">
+            <CheckCircle2 className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="text-2xl font-extrabold text-[#141e1b]">
+              Great job! Come back tomorrow for more
+            </h1>
+            <p className="text-xs text-[#5c6863]">
+              You finished all {sessionCards.length} cards in {activeSubject.title} for today.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={returnToSubjectList}
+            className="w-full min-h-[48px] py-3 px-6 rounded-xl bg-[#0d5c46] hover:bg-[#094736] text-white font-extrabold text-sm cursor-pointer shadow-xs"
+          >
+            Study another subject
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ==========================================================================
+  // VIEW 3: CARD STUDY SCREEN (Section 5)
+  // ==========================================================================
+  const currentCard = sessionCards[currentIndex];
+  const totalInSession = sessionCards.length;
+  const progressPct = Math.round(((currentIndex + 1) / totalInSession) * 100);
 
   return (
-    <div className="space-y-6">
-      {/* Top Workspace Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#dfdcd2] pb-5">
-        <div>
-          <div className="text-[11px] font-bold uppercase tracking-widest text-[#0d5c46] mb-1">
-            Leitner Spaced Repetition • Active Recall System
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#141e1b]">
-            Flashcard Flip Decks
-          </h1>
-        </div>
-
-        <Link
-          href="/reviewer"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[#d5d1c5] bg-white hover:bg-[#ebe9e1] text-[#141e1b] font-bold text-xs transition-colors self-start sm:self-auto"
+    <div className="max-w-2xl mx-auto space-y-5">
+      {/* Top Bar: Back + Subject Title + "7 of 12" */}
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={returnToSubjectList}
+          className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-bold text-[#5c6863] hover:text-[#141e1b] cursor-pointer"
         >
-          <BookOpen className="w-3.5 h-3.5 text-[#0d5c46]" />
-          <span>Open Syllabus Codex</span>
-        </Link>
+          <ArrowLeft className="w-4 h-4" />
+          <span>{activeSubject.title}</span>
+        </button>
+
+        <span className="text-xs font-extrabold text-[#141e1b]">
+          {currentIndex + 1} of {totalInSession}
+        </span>
       </div>
 
-      {/* 3-Box Leitner Pipeline Telemetry */}
-      <div className="grid grid-cols-3 gap-4">
-        <div className="rounded-2xl border border-[#dedad0] bg-white p-4 space-y-1">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
-              Box 1 • Daily Queue
-            </span>
-            <Clock className="w-4 h-4 text-amber-600" />
-          </div>
-          <div className="text-2xl font-black text-[#141e1b]">{box1Count}</div>
-          <p className="text-[11px] text-[#5c6863]">High-frequency repetition</p>
-        </div>
-
-        <div className="rounded-2xl border border-[#dedad0] bg-white p-4 space-y-1">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-teal-800">
-              Box 2 • Familiar
-            </span>
-            <Layers className="w-4 h-4 text-teal-700" />
-          </div>
-          <div className="text-2xl font-black text-[#141e1b]">{box2Count}</div>
-          <p className="text-[11px] text-[#5c6863]">2-day reinforcement cycle</p>
-        </div>
-
-        <div className="rounded-2xl border border-[#dedad0] bg-white p-4 space-y-1">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#0d5c46]">
-              Box 3 • Mastered
-            </span>
-            <CheckCircle2 className="w-4 h-4 text-[#0d5c46]" />
-          </div>
-          <div className="text-2xl font-black text-[#141e1b]">{box3Count}</div>
-          <p className="text-[11px] text-[#5c6863]">Long-term statutory memory</p>
-        </div>
+      {/* Thin Progress Bar */}
+      <div className="w-full h-1.5 bg-[#e2dfd5] rounded-full overflow-hidden">
+        <div
+          className="h-full bg-[#0d5c46] transition-all duration-300"
+          style={{ width: `${progressPct}%` }}
+        />
       </div>
 
-      {/* Deck Category Filter Bar */}
-      <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#e8e6de] border border-[#d8d5c9] overflow-x-auto text-xs font-bold">
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            onClick={() => {
-              setActiveCategory(cat);
-              setCurrentIndex(0);
-              setIsFlipped(false);
-            }}
-            className={`px-3.5 py-1.5 rounded-lg transition-all whitespace-nowrap cursor-pointer ${
-              activeCategory === cat
-                ? "bg-[#0b1d18] text-white shadow-2xs"
-                : "text-[#5c6863] hover:text-[#141e1b]"
-            }`}
-          >
-            {cat} (
-            {cat === "All"
-              ? cards.length
-              : cards.filter((c) => c.category === cat).length}
-            )
-          </button>
-        ))}
-      </div>
-
-      {/* Tactile Index Card Stage */}
-      {currentCard ? (
-        <div className="max-w-3xl mx-auto space-y-4">
-          <div
-            onClick={() => setIsFlipped(!isFlipped)}
-            className={`group relative min-h-[300px] sm:min-h-[340px] p-8 sm:p-10 rounded-3xl border-2 transition-all cursor-pointer select-none flex flex-col justify-between shadow-sm ${
+      {/* Interactive Card: Tap (or press Space) to flip */}
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => setIsFlipped((prev) => !prev)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setIsFlipped((prev) => !prev);
+          }
+        }}
+        className={`min-h-[300px] sm:min-h-[340px] p-8 sm:p-10 rounded-3xl border-2 transition-all cursor-pointer select-none flex flex-col justify-between shadow-xs ${
+          isFlipped
+            ? "bg-[#0b1d18] border-[#1c4338] text-white"
+            : "bg-white border-[#dedad0] hover:border-[#0d5c46] text-[#141e1b]"
+        }`}
+      >
+        <div className="flex items-center justify-between text-xs">
+          <span
+            className={`px-3 py-1 rounded-lg font-bold ${
               isFlipped
-                ? "bg-[#0b1d18] border-[#1c4338] text-white"
-                : "bg-white border-[#dedad0] hover:border-[#0d5c46] text-[#141e1b]"
+                ? "bg-[#15342b] text-emerald-300"
+                : "bg-[#0d5c46]/10 text-[#0d5c46]"
             }`}
           >
-            {/* Top Meta Ribbon */}
-            <div className="flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`px-3 py-1 rounded-lg font-bold ${
-                    isFlipped
-                      ? "bg-[#15342b] text-emerald-300 border border-emerald-500/30"
-                      : "bg-[#0d5c46]/10 text-[#0d5c46]"
-                  }`}
-                >
-                  {currentCard.category}
-                </span>
-                <span
-                  className={`px-2.5 py-1 rounded-lg font-bold text-[11px] ${
-                    isFlipped
-                      ? "bg-white/10 text-amber-300"
-                      : "bg-[#f4f3ee] text-[#5c6863] border border-[#e2dfd5]"
-                  }`}
-                >
-                  Leitner Box {currentBox}
-                </span>
-              </div>
-
-              <span
-                className={`font-bold ${
-                  isFlipped ? "text-[#8ab0a3]" : "text-[#5c6863]"
-                }`}
-              >
-                Card {currentIndex + 1} of {filteredCards.length}
-              </span>
-            </div>
-
-            {/* Center Prompt / Answer */}
-            <div className="my-auto py-8 text-center space-y-4 max-w-xl mx-auto">
-              <div
-                className={`text-[11px] font-bold uppercase tracking-widest ${
-                  isFlipped ? "text-emerald-400" : "text-[#0d5c46]"
-                }`}
-              >
-                {isFlipped ? "Verified Answer & Rule" : "Active Recall Prompt"}
-              </div>
-
-              {!isFlipped ? (
-                <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight leading-snug">
-                  {currentCard.front}
-                </h2>
-              ) : (
-                <div className="space-y-4">
-                  <div className="text-base sm:text-lg font-medium leading-relaxed whitespace-pre-line text-[#e6f0ec]">
-                    {currentCard.back}
-                  </div>
-                  {currentCard.mnemonic && (
-                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-bold">
-                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                      <span>Mnemonic Anchor: {currentCard.mnemonic}</span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Bottom Flip Bar */}
-            <div
-              className={`pt-4 border-t flex items-center justify-between text-xs ${
-                isFlipped
-                  ? "border-[#1b3b31] text-[#8ab0a3]"
-                  : "border-[#ece9e0] text-[#5c6863]"
-              }`}
-            >
-              <span className="inline-flex items-center gap-1.5 font-bold">
-                <RotateCw className="w-3.5 h-3.5" />
-                <span>
-                  {isFlipped
-                    ? "Tap card to flip back to prompt"
-                    : "Tap card to reveal answer & mnemonic"}
-                </span>
-              </span>
-
-              <div
-                className="flex items-center gap-1.5"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <button
-                  onClick={() => {
-                    setIsFlipped(false);
-                    setCurrentIndex((prev) =>
-                      prev === 0 ? filteredCards.length - 1 : prev - 1
-                    );
-                  }}
-                  className={`p-1.5 rounded-lg border cursor-pointer ${
-                    isFlipped
-                      ? "border-[#234b3f] hover:bg-[#15342b] text-white"
-                      : "border-[#dedad0] hover:bg-[#f4f3ee] text-[#141e1b]"
-                  }`}
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => {
-                    setIsFlipped(false);
-                    setCurrentIndex((prev) => (prev + 1) % filteredCards.length);
-                  }}
-                  className={`p-1.5 rounded-lg border cursor-pointer ${
-                    isFlipped
-                      ? "border-[#234b3f] hover:bg-[#15342b] text-white"
-                      : "border-[#dedad0] hover:bg-[#f4f3ee] text-[#141e1b]"
-                  }`}
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* 3-Tier Leitner Rating Buttons */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <button
-              onClick={() => handleRateCard(1)}
-              className="p-4 rounded-2xl border border-[#dedad0] bg-white hover:border-amber-600/50 text-left transition-all cursor-pointer flex items-center justify-between"
-            >
-              <div>
-                <div className="text-xs font-extrabold text-[#141e1b]">Review Again</div>
-                <div className="text-[11px] text-[#5c6863]">Return to Box 1 (Daily)</div>
-              </div>
-              <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-900 text-[10px] font-extrabold">
-                Box 1
-              </span>
-            </button>
-
-            <button
-              onClick={() => handleRateCard(2)}
-              className="p-4 rounded-2xl border border-[#dedad0] bg-white hover:border-teal-700/50 text-left transition-all cursor-pointer flex items-center justify-between"
-            >
-              <div>
-                <div className="text-xs font-extrabold text-[#141e1b]">Good Recall</div>
-                <div className="text-[11px] text-[#5c6863]">Promote to Box 2 (2d)</div>
-              </div>
-              <span className="px-2 py-0.5 rounded bg-teal-900/10 text-teal-900 text-[10px] font-extrabold">
-                Box 2
-              </span>
-            </button>
-
-            <button
-              onClick={() => handleRateCard(3)}
-              className="p-4 rounded-2xl bg-[#0d5c46] hover:bg-[#094736] text-white text-left transition-all cursor-pointer flex items-center justify-between shadow-xs"
-            >
-              <div>
-                <div className="text-xs font-extrabold">Mastered Concept</div>
-                <div className="text-[11px] text-emerald-200">Lock in Box 3</div>
-              </div>
-              <CheckCircle2 className="w-4 h-4 text-amber-300" />
-            </button>
-          </div>
+            {currentCard.topic}
+          </span>
+          <span
+            className={`font-semibold ${
+              isFlipped ? "text-[#b4cfc6]" : "text-[#5c6863]"
+            }`}
+          >
+            {isFlipped ? "Answer" : "Tap card to see answer"}
+          </span>
         </div>
-      ) : (
-        <div className="rounded-3xl border border-[#dedad0] bg-white p-12 text-center">
-          <p className="text-xs text-[#5c6863]">No cards in this deck.</p>
+
+        <div className="my-auto py-8 text-center space-y-4 max-w-xl mx-auto">
+          {!isFlipped ? (
+            <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight leading-snug">
+              {currentCard.front}
+            </h2>
+          ) : (
+            <div className="space-y-3">
+              <div className="text-base sm:text-lg font-bold leading-relaxed whitespace-pre-line text-white">
+                {currentCard.back}
+              </div>
+              <p className="text-xs text-[#b4cfc6]">
+                Topic: {activeSubject.title} · {currentCard.topic}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div
+          className={`pt-3 border-t text-center text-xs font-semibold ${
+            isFlipped
+              ? "border-[#1b3b31] text-[#b4cfc6]"
+              : "border-[#ece9e0] text-[#5c6863]"
+          }`}
+        >
+          {isFlipped
+            ? "Choose one of the three buttons below"
+            : "Tap anywhere on the card (or press Space) to see the answer"}
+        </div>
+      </div>
+
+      {/* Three Rating Buttons: I knew it · Almost · Not yet (shown when flipped) */}
+      {isFlipped && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button
+            type="button"
+            disabled={submittingRating}
+            onClick={() => handleRate("knew_it")}
+            className="min-h-[48px] py-3 px-4 rounded-2xl bg-[#0d5c46] hover:bg-[#094736] text-white font-extrabold text-sm cursor-pointer shadow-xs"
+          >
+            I knew it
+          </button>
+
+          <button
+            type="button"
+            disabled={submittingRating}
+            onClick={() => handleRate("almost")}
+            className="min-h-[48px] py-3 px-4 rounded-2xl border-2 border-[#dedad0] bg-white hover:border-amber-600 text-[#141e1b] font-extrabold text-sm cursor-pointer"
+          >
+            Almost
+          </button>
+
+          <button
+            type="button"
+            disabled={submittingRating}
+            onClick={() => handleRate("not_yet")}
+            className="min-h-[48px] py-3 px-4 rounded-2xl border-2 border-[#dedad0] bg-white hover:border-rose-700 text-[#141e1b] font-extrabold text-sm cursor-pointer"
+          >
+            Not yet
+          </button>
         </div>
       )}
     </div>

@@ -1,39 +1,52 @@
 import { NextResponse } from "next/server";
-import { getRepository } from "@/repositories";
+import { getVerifiedSession } from "@/lib/auth/jwt";
+import { flashcardService } from "@/services/flashcard-service";
+import { cseDataService } from "@/services/data-service";
+import { toErrorResponse } from "@/lib/errors";
 
 export async function GET(req: Request) {
   try {
+    const session = await getVerifiedSession(req);
+    const userId = session ? session.userId : "user_default";
     const { searchParams } = new URL(req.url);
     const category = searchParams.get("category");
-    const repo = getRepository();
 
-    const flashcards = await repo.getFlashcards();
-    const result = category ? flashcards.filter((f) => f.category === category) : flashcards;
+    if (category) {
+      const cards = await flashcardService.getTodayQueueForCategory(
+        userId,
+        category
+      );
+      return NextResponse.json({ cards });
+    }
 
-    return NextResponse.json(result);
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    const subjects = await flashcardService.getSubjectsFlashcardOverview(
+      userId
+    );
+    return NextResponse.json({ subjects });
+  } catch (err) {
+    return toErrorResponse(err);
   }
 }
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const { cardId, box, userId = "user_default" } = body;
-    const repo = getRepository();
+    const session = await getVerifiedSession(req);
+    const userId = session ? session.userId : "user_default";
+    const body = (await req.json()) as Record<string, unknown>;
 
-    await repo.updateFlashcardProgress({
-      id: "fcp_" + cardId + "_" + userId,
+    if (typeof body.rating === "string") {
+      const progress = await flashcardService.rateCard(userId, body);
+      return NextResponse.json({ progress });
+    }
+
+    // Legacy compatibility if box number was sent directly
+    await cseDataService.recordFlashcardReview({
       userId,
-      cardId,
-      box: Math.max(1, Math.min(3, box)),
-      timesReviewed: 1,
-      lastReviewedAt: new Date().toISOString(),
-      nextReviewDate: new Date(Date.now() + (box === 3 ? 7 : box === 2 ? 2 : 1) * 86400000).toISOString(),
+      cardId: body.cardId,
+      box: body.box,
     });
-
     return NextResponse.json({ success: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err) {
+    return toErrorResponse(err);
   }
 }
