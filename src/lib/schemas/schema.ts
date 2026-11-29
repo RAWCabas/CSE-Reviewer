@@ -312,10 +312,30 @@ export const SignInInputSchema = z.object({
 });
 export type SignInInput = z.infer<typeof SignInInputSchema>;
 
+export const StrongPasswordSchema = z
+  .string()
+  .min(8, "Your password must be at least 8 characters long.")
+  .refine(
+    (val) => /[A-Z]/.test(val),
+    "Your password must include at least 1 uppercase letter (A-Z)."
+  )
+  .refine(
+    (val) => /[a-z]/.test(val),
+    "Your password must include at least 1 lowercase letter (a-z)."
+  )
+  .refine(
+    (val) => /[0-9]/.test(val),
+    "Your password must include at least 1 number (0-9)."
+  )
+  .refine(
+    (val) => /[!@#$%^&*\-_+=.?]/.test(val),
+    "Your password must include at least 1 symbol (!@#$%^&*-_)."
+  );
+
 export const SignUpInputSchema = z.object({
   name: z.string().trim().min(1, "Please enter your name."),
   email: z.string().trim().toLowerCase().email("Please enter a valid email address."),
-  password: z.string().min(8, "Your password must be at least 8 characters long."),
+  password: StrongPasswordSchema,
 });
 export type SignUpInput = z.infer<typeof SignUpInputSchema>;
 
@@ -338,7 +358,7 @@ export type ForgotPasswordInput = z.infer<typeof ForgotPasswordInputSchema>;
 export const ResetPasswordInputSchema = z.object({
   email: z.string().trim().toLowerCase().email("Please enter a valid email address."),
   code: z.string().trim().min(4, "Please enter the verification code from your email."),
-  newPassword: z.string().min(8, "Your new password must be at least 8 characters long."),
+  newPassword: StrongPasswordSchema,
 });
 export type ResetPasswordInput = z.infer<typeof ResetPasswordInputSchema>;
 

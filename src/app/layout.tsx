@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { AppNav } from "@/components/app-nav";
+import { AuthShell } from "@/components/auth-shell";
 
 export const metadata: Metadata = {
   title: "Civil Service Exam Reviewer | Study Feed, Flashcards & Practice Exams",
@@ -30,13 +30,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="min-h-screen bg-background text-foreground antialiased">
-        <AppNav />
-        {/* Main Content Canvas shifted right on Desktop to accommodate the Left Sidebar */}
-        <div className="md:pl-64 lg:pl-72 flex flex-col min-h-screen">
-          <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 lg:p-8 pb-24 md:pb-12">
-            {children}
-          </main>
-        </div>
+        <AuthShell>{children}</AuthShell>
       </body>
     </html>
   );
